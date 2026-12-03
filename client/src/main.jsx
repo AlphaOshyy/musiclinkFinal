@@ -8,17 +8,15 @@ import { analyzeAudioFile } from "./musicAnalysis.js";
 import { analyzeVocalFile } from "./vocalAnalysis.js";
 import AudioStage from "./AudioStage.jsx";
 
-const API=import.meta.env.VITE_API_URL||"http://localhost:4000/api";
+import {createDemo} from "./demo.js";
+const demo=createDemo();
+const initial=demo.snapshot();
 function App(){
- const[token,setToken]=useState(localStorage.getItem("ml_token")||"");
- const[me,setMe]=useState(null);
- const[sessionStatus,setSessionStatus]=useState("loading");
- const[sessionAttempt,setSessionAttempt]=useState(0);
- const[sessionError,setSessionError]=useState("");
+ const[me,setMe]=useState(initial.me);
  const[page,setPage]=useState("Projects");
- const[projects,setProjects]=useState([]);
- const[creators,setCreators]=useState([]);
- const[invites,setInvites]=useState([]);
+ const[projects,setProjects]=useState(initial.projects);
+ const[creators,setCreators]=useState(initial.creators);
+ const[invites,setInvites]=useState(initial.invitations);
  const[sentInvites,setSentInvites]=useState([]);
  const[shortlistEntries,setShortlistEntries]=useState([]);
  const[inviteTab,setInviteTab]=useState("received");
@@ -56,35 +54,9 @@ function App(){
  const[reviewNotes,setReviewNotes]=useState({});
  const[reviewConfirmed,setReviewConfirmed]=useState({});
  const[verifyBusy,setVerifyBusy]=useState(false);
- const authHeaders={Authorization:"Bearer "+token};
- const request=async(path,opts={})=>withDeadline(async(signal)=>{
-  const res=await fetch(API+path,{...opts,signal,headers:{"Content-Type":"application/json",...(path.startsWith("/auth/")?{}:authHeaders),...opts.headers}});
-  const data=await res.json().catch(()=>({}));
-  if(!res.ok){const error=new Error(data.error||"Request failed");error.status=res.status;throw error;}
-  return data;
- },{signal:opts.signal});
+ const request=demo.request;
  const safe=async(fn)=>{try{setError("");setNotice("");await fn()}catch(e){setError(e.message)}};
- const refresh=async(signal)=>{
-  const read=path=>request(path,{signal});
-  const [u,p,c,i,a,s,v,audio]=await Promise.all([read("/me"),read("/projects"),read("/creators"),read("/invitations"),read("/me/applications"),read("/me/sent-invitations"),read("/verification/mine"),read("/me/audio")]);
-  const queue=u.role==="admin"?await read("/verification/admin/queue?status="+verificationQueueStatus):[];
-  if(signal?.aborted||localStorage.getItem("ml_token")!==token)return;
-  setMe(u);setProjects(p);setCreators(c);setInvites(i);setMyApplications(a);setSentInvites(s);setVerification(v);setMyAudio(audio);setVerificationQueue(queue);
- };
- useEffect(()=>{
-  if(!token)return;
-  const controller=new AbortController();
-  setSessionStatus("loading");setSessionError("");
-  refresh(controller.signal).then(()=>{
-   if(!controller.signal.aborted)setSessionStatus("ready");
-  }).catch(e=>{
-   if(controller.signal.aborted)return;
-   if(e.status===401){localStorage.removeItem("ml_token");setToken("");setMe(null);setError("Your session expired. Sign in again.");}
-   else {setSessionStatus("error");setSessionError(e.message||"Unable to connect.");}
-  });
-  return ()=>controller.abort();
- },[token,sessionAttempt]);
- const sign=async(e)=>{e.preventDefault();if(authBusy)return;setAuthBusy(true);try{await safe(async()=>{if(authMode==="register"&&form.password!==form.confirmPassword)throw new Error("Passwords do not match.");const {confirmPassword,...details}=form;const result=await request("/auth/"+authMode,{method:"POST",body:JSON.stringify(details)});if(!result.token)throw new Error("Sign-in response was incomplete. Try again.");localStorage.setItem("ml_token",result.token);setSessionStatus("loading");setToken(result.token);setForm({})})}finally{setAuthBusy(false)}};
+ const refresh=async()=>{const s=demo.snapshot();setMe(s.me);setProjects(s.projects);setCreators(s.creators);setInvites(s.invitations);setSentInvites(s.sent);setMyApplications(s.applications.filter(x=>x.creator.id===s.me.id));setMyAudio(s.audio);};
  const saveProfile=async(e)=>{e.preventDefault();await safe(async()=>{await request("/me",{method:"PUT",body:JSON.stringify({
   displayName:form.displayName??me.displayName,profession:form.profession??me.profession,bio:form.bio??me.bio,avatarUrl:form.avatarUrl??me.avatarUrl??"",
   available:form.available===undefined?me.available:form.available,
@@ -149,14 +121,7 @@ const submitAudio=async(e)=>{e.preventDefault();if(audioBusy)return;setAudioBusy
   const file=audioFile;
   // Decode before uploading, so corrupt files are rejected before storage.
   const analysis=await analyzeAudioFile(file);
-  const path="/me/audio?title="+encodeURIComponent(audioTitle.trim())+"&kind="+encodeURIComponent(audioKind);
-  const data=await withDeadline(async(signal)=>{
-   const response=await fetch(API+path,{method:"POST",signal,headers:{Authorization:"Bearer "+token,"Content-Type":file.type},body:file});
-   const result=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(result.error||"Upload failed.");
-   if(!result.id)throw new Error("Upload response was incomplete. Refresh your portfolio before retrying.");
-   return result;
-  },{timeoutMs:60000,message:"Upload timed out. Refresh your portfolio before retrying to check whether it was saved."});
+  const data=demo.upload(file,audioTitle.trim(),audioKind);
   try{
    await request("/me/audio/"+data.id+"/analysis",{method:"PUT",body:JSON.stringify(analysis)});
    if(audioKind==="music"){
@@ -178,11 +143,7 @@ const submitAudio=async(e)=>{e.preventDefault();if(audioBusy)return;setAudioBusy
 };
 const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
  try{await safe(async()=>{
-  const blob=await withDeadline(async(signal)=>{
-   const response=await fetch(API+"/audio/"+id,{signal,headers:{Authorization:"Bearer "+token}});
-   if(!response.ok)throw new Error("Audio unavailable for analysis.");
-   return response.blob();
-  });
+  const blob=demo.readAudio(id);
   const analysis=await analyzeAudioFile(blob);
   await request("/me/audio/"+id+"/analysis",{method:"PUT",body:JSON.stringify(analysis)});
   if(myAudio.find(x=>x.id===id)?.kind==="music"){
@@ -206,22 +167,11 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
  })};
  const previewAudio=async(id)=>{await safe(async()=>{
  if(audioPreview?.id===id){setAudioPreview(null);return}
- const blob=await withDeadline(async(signal)=>{
-  const response=await fetch(API+"/audio/"+id,{signal,headers:{Authorization:"Bearer "+token}});
-  if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||"Audio unavailable.");}
-  return response.blob();
- });
+ const blob=demo.readAudio(id);
  setAudioPreview({id,url:URL.createObjectURL(blob)});
  })};
  const openCreator=async(c)=>{setSelectedCreator(c);setCreatorAudio([]);setAudioPreview(null);
  await safe(async()=>setCreatorAudio(await request("/creators/"+c.id+"/audio")));
- };
- const logout=()=>{
-  localStorage.removeItem("ml_token");setToken("");setMe(null);setSessionStatus("loading");setSessionError("");
-  setVerification(null);setVerificationQueue([]);setMyAudio([]);setCreatorAudio([]);setAudioPreview(null);
-  setPage("Projects");setProjects([]);setCreators([]);setInvites([]);setSentInvites([]);setShortlistEntries([]);
-  setProject(null);setRecs(null);setApps([]);setMyApplications([]);setSelectedCreator(null);
-  setForm({});setPlaying(null);setAudioFile(null);setAudioTitle("");setError("");setNotice("");setNavOpen(false);
  };
  const featureTrack=async(id)=>{await safe(async()=>{await request("/me/portfolio/"+id+"/feature",{method:"PATCH"});await refresh();setNotice("Featured track updated.")})};
  const beginEditTrack=(track)=>{setEditTrack(track._id);setForm({title:track.title,url:track.url,genres:(track.genres||[]).join(", "),tags:(track.tags||[]).join(", "),description:track.description||"",role:track.role||"",releaseYear:track.releaseYear||""});setPlaying(null)};
@@ -254,37 +204,6 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
  const showOwner=(p)=>String(p.owner?._id||p.owner)===me?.id;
  const empty=(icon,title,description,buttonLabel,onClick)=><div className="empty-state"><div className="empty-icon">{icon}</div><h3>{title}</h3><p>{description}</p>{buttonLabel&&<button className="btn-outline" onClick={onClick}>{buttonLabel}<ArrowUpRight size={16}/></button>}</div>;
  const detail=(label,value,placeholder)=>input(label.toLowerCase().replaceAll(" ",""),label,value||placeholder||"");
- if(!token)return <div className="auth-layout">
-   <section className="auth-visual">
-     <img className="auth-photo" src="https://images.unsplash.com/photo-1634286051376-940ff8525141?auto=format&fit=crop&w=1400&q=82" alt="Recording studio with a microphone and music keyboards" />
-     <div className="auth-shade"/>
-     <div className="auth-top"><div className="auth-brand">{brand}</div><div className="editorial-no">THE INDEPENDENT CREATIVE NETWORK · EST. 2026</div></div>
-     <div className="auth-feature"><div className="eyebrow light-kicker"><span className="kicker-line"/>AN OPEN SPACE FOR ORIGINAL MUSIC</div><h1>Good music<br/><em>starts together.</em></h1><p>A home for the voices, ideas, and people behind the records.</p><div className="auth-visual-bottom"><span><AudioLines size={19}/> AN INDEPENDENT MUSIC COLLABORATION SPACE</span><span className="visual-index">SIDE A / 001</span></div></div>
-   </section>
-   <section className="auth-pane"><div className="auth-mobile-brand">{brand}</div><div className="auth-box"><div className="eyebrow">WELCOME TO MUSICLINK</div><h2>{authMode==="login"?"Welcome back.":"Make your next connection."}</h2><p>{authMode==="login"?"Sign in to continue.":"Create your profile and connect with musicians."}</p><form onSubmit={sign}>
-   {authMode==="register"&&input("displayName","Artist or creator name","How should people know you?",true)}
-   <label className="field"><span>Email address</span><input type="email" autoComplete="email" maxLength={254} value={form.email||""} onChange={e=>set("email",e.target.value)} placeholder="you@example.com" required /></label>
-   <label className="field"><span>Password</span><input type="password" autoComplete={authMode==="register"?"new-password":"current-password"} minLength={authMode==="register"?10:undefined} maxLength={128} value={form.password||""} onChange={e=>set("password",e.target.value)} placeholder={authMode==="register"?"At least 10 characters":"Enter your password"} required /></label>
-   {authMode==="register"&&<label className="field"><span>Confirm password</span><input type="password" autoComplete="new-password" minLength={10} value={form.confirmPassword||""} onChange={e=>set("confirmPassword",e.target.value)} placeholder="Enter your password again" required /></label>}
-   <button type="submit" className="btn-primary auth-submit" disabled={authBusy}>{authBusy?"One moment...":authMode==="login"?"Sign in to MusicLink":"Create your account"}<ArrowRight size={17}/></button></form>
-   <div className="switch-auth">{authMode==="login"?"New to MusicLink?":"Already part of MusicLink?"}<button className="text-link" onClick={()=>{setAuthMode(authMode==="login"?"register":"login");setForm({});setError("")}}>{authMode==="login"?"Join the community":"Sign in"}</button></div>
-   {error&&<div className="message error">{error}</div>}</div><div className="auth-footer"><span>Built for independent music.</span><span>MusicLink / 2026</span></div></section>
- </div>;
- if(sessionStatus!=="ready"||!me)return <main className="ml-session-screen" aria-busy={sessionStatus==="loading"}>
-  <div className="ml-session-top">{brand}<span>INDEPENDENT CREATIVE NETWORK</span></div>
-  <section className="ml-session-inner" role={sessionStatus==="error"?"alert":"status"}>
-   <div className="ml-session-kicker">MUSICLINK / YOUR WORKSPACE</div>
-   {sessionStatus==="error"?<>
-    <h1>Connection interrupted.</h1><p>{sessionError} Your session is saved.</p>
-    <div className="ml-session-actions"><button className="btn-primary" onClick={()=>setSessionAttempt(x=>x+1)}>Try again <ArrowRight size={18}/></button><button className="btn-outline" onClick={logout}>Sign out</button></div>
-   </>:<>
-    <div className="ml-session-wave" aria-hidden="true">{[.35,.65,.9,.48,1,.7,.38,.83,.5,.24].map((height,i)=><i key={i} style={{"--bar-height":height,"--bar-delay":i*75+"ms"}}/>)}</div>
-    <h1>Getting your session ready.</h1><p>Connecting your profile, projects and music library.</p>
-    <button className="ml-session-cancel" onClick={logout}>Cancel and sign out</button>
-   </>}
-  </section>
-  <div className="ml-session-bottom"><span>YOUR SOUND. YOUR PEOPLE.</span><span>SESSION / 01</span></div>
- </main>;
  return <div className="workspace">
    <button className="mobile-menu" aria-label={navOpen?"Close navigation":"Open navigation"} onClick={()=>setNavOpen(!navOpen)}>{navOpen?<X size={21}/>:<Menu size={21}/>}</button>
    {navOpen&&<button className="mobile-overlay" aria-label="Close navigation" onClick={()=>setNavOpen(false)}/>}
@@ -293,17 +212,17 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
      <div className="sidebar-label">THE MUSIC MAKERS INDEX <span>001 / 006</span></div>
      <nav>{navItems.map(([name,Icon])=><button key={name} className={"nav-item "+(page===name?"active":"")} onClick={()=>go(name)}><Icon size={18} strokeWidth={1.8}/><span>{name}</span>{page===name&&<span className="nav-active-mark"/>}</button>)}</nav>
      <div className="sidebar-bottom">
-       <div className="account"><div className="small-avatar" style={{background:avatarColor(currentUser)}}>{currentUser.charAt(0).toUpperCase()}</div><div className="account-label"><strong>{currentUser}</strong><span>{me?.profession||"Independent creator"}</span></div><button onClick={logout} className="logout" aria-label="Sign out" title="Sign out"><LogOut size={18}/></button></div>
+       <div className="account"><div className="small-avatar" style={{background:avatarColor(currentUser)}}>{currentUser.charAt(0).toUpperCase()}</div><div className="account-label"><strong>{currentUser}</strong><span>{me?.profession||"Independent creator"}</span></div><span className="pill">DEMO</span></div>
      </div>
    </aside>
    <main className="main-area">
-     <div className="topbar"><div className="top-left"><span className="topbar-issue">MUSICLINK®</span><span className="topbar-divider">/</span><span>THE INDEPENDENT SOUND NETWORK</span></div><div className="top-right"><span className="topbar-section">EDITION 001 · {pageNo} / 06</span><span className="top-live"><i/>ONLINE</span><button className="top-avatar" style={{background:avatarColor(currentUser)}} onClick={()=>go("My profile")} aria-label="Open your profile">{currentUser.charAt(0).toUpperCase()}</button></div></div>
-     <div className="page-body">
+     <div className="topbar"><div className="top-left"><span className="topbar-issue">MUSICLINK®</span><span className="topbar-divider">/</span><span>THE INDEPENDENT SOUND NETWORK</span></div><div className="top-right"><span className="topbar-section">EDITION 001 · {pageNo} / 06</span><span className="top-live"><i/>DEMO</span><button className="top-avatar" style={{background:avatarColor(currentUser)}} onClick={()=>go("My profile")} aria-label="Open your profile">{currentUser.charAt(0).toUpperCase()}</button></div></div>
+     <div className="page-body"><div className="message success" role="status">Academic prototype · Fictional creators and projects. Changes and audio stay in this tab and reset on refresh. No login required.</div>
       <div className={"page-heading editorial-heading "+(page==="Projects"||page==="Creators"?"has-feature-art":"")}>
  <div className="heading-index"><span>{pageNo} / MUSICLINK</span><span>FOR PEOPLE WHO MAKE MUSIC</span></div>
  <div className="heading-row"><div className="heading-copy"><div className="eyebrow"><span className="kicker-line"/>{activeCopy.overline}</div><h1>{activeCopy.heading}<br/><em>{activeCopy.accent}</em></h1><p>{activeCopy.description}</p><div className="heading-lower"><span className="heading-asterisk" aria-hidden="true">✳</span><span>CONNECTION IS THE START OF SOMETHING GOOD.</span>{page==="Projects"&&<button className="btn-primary heading-action" onClick={()=>go("Create project")}>Post a project <ArrowUpRight size={18}/></button>}{page==="Creators"&&<button className="btn-primary heading-action" onClick={()=>go("Create project")}>Start a collaboration <ArrowUpRight size={18}/></button>}</div></div>
  {(page==="Projects"||page==="Creators")&&<div className="editorial-cover" aria-hidden="true"><img src={page==="Projects"?"https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=1000&q=85":"https://images.unsplash.com/photo-1535732850099-99177944f4c5?auto=format&fit=crop&w=900&q=85"} alt=""/><span className="cover-stamp">ML / {pageNo}</span><div className="cover-caption"><AudioLines size={19}/> MAKE MORE TOGETHER</div></div>}
- </div><div className="heading-rule"><span>CREATIVE PEOPLE. REAL PROJECTS.</span><span>SCROLL TO EXPLORE <ArrowRight size={15}/></span></div></div>
+ </div><div className="heading-rule"><span>CREATIVE PEOPLE. SAMPLE PROJECTS.</span><span>SCROLL TO EXPLORE <ArrowRight size={15}/></span></div></div>
       {error&&<div className="message error"><X size={16}/>{error}</div>}{notice&&<div className="message success"><CircleCheck size={17}/>{notice}</div>}
       {page==="Projects"&&<>
  <div className="editorial-marquee" aria-hidden="true"><div className="marquee-track">{Array.from({length:4},(_,i)=><span key={i}>CREATORS <b>✳</b> COLLABORATION <b>✳</b> NEW SOUNDS <b>✳</b> NO BOUNDARIES <b>✳</b></span>)}</div></div>
@@ -351,19 +270,8 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
         {input("preferredTags","Preferred creative direction",me.preferredTags?.join(", ")||"Atmospheric, Raw")}
         <button className="btn-primary" type="submit">Save your profile <ArrowRight size={17}/></button>
       </form></div>
- <section className="verification-panel"><div className="form-head"><span className="section-index">04 / AUTHENTIC ARTIST IDENTITY</span><h2>Artist verification.</h2><p>Official artist accounts are reviewed by MusicLink. Linking a Spotify or YouTube page alone does not verify ownership.</p></div>
- {me.verified?<div className="verified-approved"><BadgeCheck size={22}/><div><strong>MusicLink Verified</strong><p>Your artist identity has passed an ownership review. Verified artist name: {me.artistName||me.displayName}.</p></div></div>:
- verification?.status==="pending"?<div className="verification-pending"><div className="verify-status"><ShieldAlert size={17}/> PENDING ADMIN REVIEW</div><h3>Prove you control your artist account.</h3><p>Add this one-time code in the public bio or description of your official website or artist channel. Leave it visible until the administrator checks it.</p><div className="verify-proof"><code>{verification.proofCode}</code><button type="button" className="btn-outline" onClick={()=>navigator.clipboard?.writeText(verification.proofCode).then(()=>setNotice("Proof code copied.")).catch(()=>setError("Copy the code manually."))}><ClipboardCopy size={15}/> Copy</button></div><p>Official page: <a href={verification.officialUrl} target="_blank" rel="noopener noreferrer">{verification.officialUrl}</a></p><p>We review ownership evidence manually. No badge appears before approval.</p></div>:
- <form className="verification-form" onSubmit={submitVerification}>
- {verification?.reviewReason&&<p className="verify-rejection">Previous review: {verification.status}. {verification.reviewReason}</p>}
- <div className="form-grid"><label className="field"><span>Artist or stage name</span><input required minLength={2} maxLength={80} value={verificationForm.artistName} placeholder={me.displayName||"Your artist name"} onChange={e=>setVerificationForm(v=>({...v,artistName:e.target.value}))}/></label>
- <label className="field"><span>Official platform</span><select value={verificationForm.platform} onChange={e=>setVerificationForm(v=>({...v,platform:e.target.value}))}><option value="website">Official website</option><option value="youtube">YouTube</option><option value="spotify">Spotify</option><option value="soundcloud">SoundCloud</option><option value="instagram">Instagram</option><option value="other">Other official profile</option></select></label>
- <label className="field full"><span>Official public HTTPS link</span><input type="url" required maxLength={500} value={verificationForm.officialUrl} placeholder="https://your-official-page.example" onChange={e=>setVerificationForm(v=>({...v,officialUrl:e.target.value}))}/></label>
- <label className="field full"><span>Additional evidence (optional)</span><textarea maxLength={600} value={verificationForm.notes} placeholder="Tell the reviewer where you will put the proof code. Do not share passwords or personal documents." onChange={e=>setVerificationForm(v=>({...v,notes:e.target.value}))}/></label>
- <div className="full verification-terms">After requesting verification, add the generated proof code to your official page. An administrator must independently review ownership.</div>
- <button className="btn-primary" disabled={verifyBusy}>{verifyBusy?"Submitting...":"Request verification"} <ArrowRight size={15}/></button></div></form>}
- </section></div>}
-      {page==="Verify artists"&&me?.role==="admin"&&<section className="verification-admin"><div className="section-heading"><div><span className="section-index">PENDING REQUESTS</span><h2>Review official ownership <span className="count-number">{verificationQueue.length}</span></h2></div></div><div className="project-tabs"><button className={verificationQueueStatus==="pending"?"selected":""} onClick={()=>chooseReviewQueue("pending")}>Pending</button><button className={verificationQueueStatus==="approved"?"selected":""} onClick={()=>chooseReviewQueue("approved")}>Approved</button><button className={verificationQueueStatus==="rejected"?"selected":""} onClick={()=>chooseReviewQueue("rejected")}>Rejected</button><button className={verificationQueueStatus==="revoked"?"selected":""} onClick={()=>chooseReviewQueue("revoked")}>Revoked</button></div><p>Only approve when you independently confirm the listed artist controls the official page and the unique code appears there. Do not approve links alone.</p>
+ <section className="verification-panel"><div className="form-head"><span className="section-index">04 / ARTIST IDENTITY</span><h2>Artist verification.</h2><p>Ownership review requires the authenticated system. Verification is not enabled in this local demo.</p></div></section></div>}
+       {page==="Verify artists"&&me?.role==="admin"&&<section className="verification-admin"><div className="section-heading"><div><span className="section-index">PENDING REQUESTS</span><h2>Review official ownership <span className="count-number">{verificationQueue.length}</span></h2></div></div><div className="project-tabs"><button className={verificationQueueStatus==="pending"?"selected":""} onClick={()=>chooseReviewQueue("pending")}>Pending</button><button className={verificationQueueStatus==="approved"?"selected":""} onClick={()=>chooseReviewQueue("approved")}>Approved</button><button className={verificationQueueStatus==="rejected"?"selected":""} onClick={()=>chooseReviewQueue("rejected")}>Rejected</button><button className={verificationQueueStatus==="revoked"?"selected":""} onClick={()=>chooseReviewQueue("revoked")}>Revoked</button></div><p>Only approve when you independently confirm the listed artist controls the official page and the unique code appears there. Do not approve links alone.</p>
  {verificationQueue.length?verificationQueue.map(item=><article className="verify-review" key={item.id}><div className="verify-review-top"><span className="section-index">ARTIST IDENTITY REQUEST</span><span className={"pill status-"+item.status}>{item.status.toUpperCase()}</span></div><h3>{item.artistName}</h3><p>Requested by {item.artist?.displayName} ({item.artist?.email})</p><p>Platform: {item.platform}</p><p><a href={item.officialUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14}/> Open claimed official page</a></p><div className="verify-proof"><code>{item.proofCode}</code></div>{item.notes&&<p>Artist notes: {item.notes}</p>}
  {item.status==="pending"&&<label className="verify-checkbox"><input type="checkbox" checked={!!reviewConfirmed[item.id]} onChange={e=>setReviewConfirmed(v=>({...v,[item.id]:e.target.checked}))}/> I checked the official account independently and confirmed this proof code is publicly displayed.</label>}
  <label className="field"><span>Review notes. Required for rejection or revocation.</span><textarea maxLength={500} value={reviewNotes[item.id]||""} onChange={e=>setReviewNotes(v=>({...v,[item.id]:e.target.value}))} placeholder="Document ownership confirmation or why the request is rejected."/></label>

@@ -1,3 +1,3 @@
-# Final prototype deployment
+# Login-free final prototype
 
-This repository imports MusicLink source commit `2e8d1c5fa785d56c8c927e4191385e3cc72d0e80`. The Vercel frontend uses root `client`, Vite, and `VITE_API_URL=/api`. Its same-origin `/api` rewrite forwards to the existing MusicLink API. Accounts and records are shared with the existing prototype; the new site is not an isolated database environment. Server and Python source are included for academic review but a new backend requires separate secure configuration. No secrets are committed. The original MusicLink deployment remains unchanged.
+The final frontend opens directly into an isolated local demo workspace. Creator and project fixtures are fictional and labeled. Local profile edits, project creation, real MCCA profile matching, shortlisting, invitations and browser audio analysis require no real authentication. Audio and edits remain in memory and reset on refresh. No production account, token, database or API is used. Real verification and persistence are unavailable. The original authenticated backend remains in the repository for academic review and the original deployment is unchanged.

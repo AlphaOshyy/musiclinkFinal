@@ -37,7 +37,7 @@ jobs:
         working-directory: client
       - run: npm run build
         working-directory: client
-      - run: node --test src/media.test.js src/musicAnalysis.test.js src/vocalAnalysis.test.js src/listeningRoomMath.test.js src/genreClassifier.test.js src/deadline.test.js
+      - run: node --test src/media.test.js src/musicAnalysis.test.js src/vocalAnalysis.test.js src/listeningRoomMath.test.js src/genreClassifier.test.js src/deadline.test.js src/demo.test.js
         working-directory: client
 
   recommender:

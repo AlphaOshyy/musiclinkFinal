@@ -2,10 +2,6 @@
   "version": 2,
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "https://musiclink-api.vercel.app/api/:path*"
-    },
-    {
       "source": "/((?!assets/|favicon.ico|musiclink-mark.webp).*)",
       "destination": "/index.html"
     }
