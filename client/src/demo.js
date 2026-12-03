@@ -84,13 +84,13 @@ export function audioAdjustedScore(base,compatibility){
 // MusicLink MCCA v2. Deterministic, transparent research prototype.
 // This is a weighted matching heuristic, not a trained or validated AI model.
 export const WEIGHTS=Object.freeze({genre:.20,skills:.25,creative:.25,portfolio:.20,availability:.10});
-const round=n=>Math.round(Math.max(0,Math.min(100,n))*100)/100;
+const roundScore=n=>Math.round(Math.max(0,Math.min(100,n))*100)/100;
 const norm=xs=>new Set((Array.isArray(xs)?xs:[]).filter(x=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(Boolean));
 const overlap=(wanted,offered,neutral=50)=>{
  const requirements=norm(wanted);
  if(!requirements.size)return neutral;
  const provided=norm(offered);
- return round(100*[...requirements].filter(x=>provided.has(x)).length/requirements.size);
+ return roundScore(100*[...requirements].filter(x=>provided.has(x)).length/requirements.size);
 };
 const requirementsCount=p=>["genres","requiredSkills","requiredRoles","creativeTags"].filter(k=>norm(p[k]).size).length;
 const roleAliases={
@@ -114,12 +114,12 @@ function forward(p,u){
  const role=roleMatch(p.requiredRoles,u.profession);
  const skill=overlap(p.requiredSkills,u.skills);
  const hasSkill=norm(p.requiredSkills).size>0,hasRole=norm(p.requiredRoles).size>0;
- const blended=hasSkill&&hasRole?round(.8*skill+.2*role):hasSkill?skill:hasRole?role:50;
+ const blended=hasSkill&&hasRole?roundScore(.8*skill+.2*role):hasSkill?skill:hasRole?role:50;
  const genre=overlap(p.genres,u.genres),creative=overlap(p.creativeTags,u.creativeTags);
  const portfolioGenres=port.flatMap(x=>x.genres||[]),portfolioTags=port.flatMap(x=>x.tags||[]);
- const relevantPortfolio=port.length?round((overlap(p.genres,portfolioGenres)+overlap(p.creativeTags,portfolioTags))/2):0;
+ const relevantPortfolio=port.length?roundScore((overlap(p.genres,portfolioGenres)+overlap(p.creativeTags,portfolioTags))/2):0;
  const factors={genre,skills:blended,creative,portfolio:relevantPortfolio,availability:u.available===true?100:0};
- const value=round(Object.entries(WEIGHTS).reduce((sum,[name,w])=>sum+w*factors[name],0));
+ const value=roundScore(Object.entries(WEIGHTS).reduce((sum,[name,w])=>sum+w*factors[name],0));
  return {value,factors,roleMatch:role};
 }
 function reverse(p,u){
@@ -129,7 +129,7 @@ function reverse(p,u){
   creative:overlap(u.preferredTags,p.creativeTags,100),
   availability:u.available===true?100:0
  };
- return {value:round(.30*factors.role+.30*factors.genre+.30*factors.creative+.10*factors.availability),factors};
+ return {value:roundScore(.30*factors.role+.30*factors.genre+.30*factors.creative+.10*factors.availability),factors};
 }
 function reasons(factors,reciprocal,role){
  const nice={genre:"genre",skills:"skills and role",creative:"creative direction",portfolio:"portfolio evidence",availability:"availability"};
@@ -147,14 +147,14 @@ function reasons(factors,reciprocal,role){
 export function rank(project,candidates,audioContext=null){
  const ranked=(Array.isArray(candidates)?candidates:[]).map(u=>{
   const f=forward(project,u),r=reverse(project,u);
-  const baseScore=round(Math.sqrt(f.value*r.value));
+  const baseScore=roundScore(Math.sqrt(f.value*r.value));
   const id=String(u._id||u.id);
   const music=audioContext?audioCompatibility(audioContext.reference,audioContext.byCreator?.[id]):null;
   const vocal=audioContext?.vocalReference?vocalCompatibility(audioContext.vocalReference,audioContext.vocalByCreator?.[id]):null;
   const audio=combineAcoustic(music,vocal);
   const score=audioAdjustedScore(baseScore,audio);
   const genreOnly=overlap(project.genres,u.genres);
-  const profileSimilarity=round((genreOnly+overlap(project.requiredSkills,u.skills))/2);
+  const profileSimilarity=roundScore((genreOnly+overlap(project.requiredSkills,u.skills))/2);
   const evidence={
    specifiedRequirements:requirementsCount(project),
    totalRequirementDimensions:4,
@@ -172,7 +172,7 @@ export function rank(project,candidates,audioContext=null){
 }
 export function evaluateRanking(ranked){
  if(!ranked.length)return {candidateCount:0,meanScore:0,meanGenreBaseline:0,meanProfileBaseline:0,topMatches:0};
- const avg=k=>round(ranked.reduce((sum,x)=>sum+k(x),0)/ranked.length);
+ const avg=k=>roundScore(ranked.reduce((sum,x)=>sum+k(x),0)/ranked.length);
  return {candidateCount:ranked.length,meanScore:avg(x=>x.score),meanGenreBaseline:avg(x=>x.baseline.genreOnly),meanProfileBaseline:avg(x=>x.baseline.profileSimilarity),topMatches:ranked.filter(x=>x.score>=70).length};
 }
 
