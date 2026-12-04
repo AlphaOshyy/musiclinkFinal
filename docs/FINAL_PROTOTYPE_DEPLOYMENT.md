@@ -1,3 +1,5 @@
 # Login-free final prototype
 
 The final frontend opens directly into an isolated local demo workspace. Creator and project fixtures are fictional and labeled. Local profile edits, project creation, real MCCA profile matching, shortlisting, invitations and browser audio analysis require no real authentication. Audio and edits remain in memory and reset on refresh. No production account, token, database or API is used. Real verification and persistence are unavailable. The original authenticated backend remains in the repository for academic review and the original deployment is unchanged.
+
+Presentation overview includes direct access to the creator directory, computed blind/visible MCCA matching and audio analysis. The original synthetic WAV is generated in the browser (8 seconds, PCM mono, designed at 120 BPM with a C minor chord); DSP outputs are measured from the generated audio, not hard-coded. Optional genre inference still uses the real pretrained model. Profile compatibility only; no seeded acoustic comparisons. Demo data is fictional and reset is explicit.

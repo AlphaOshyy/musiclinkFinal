@@ -180,8 +180,12 @@ export function evaluateRanking(ranked){
 export function createDemo(){
  const uid=()=>globalThis.crypto?.randomUUID?.()||String(Date.now())+"-"+Math.random().toString(36).slice(2);
  const profile=(id,displayName,profession,genres,skills,creativeTags,preferredRoles,preferredGenres,preferredTags)=>({id,displayName,profession,genres,skills,creativeTags,preferredRoles,preferredGenres,preferredTags,available:true,avatarUrl:"",bio:"Fictional creator profile for the academic demonstration.",portfolio:[],verified:false,role:"creator"});
- const me=profile("demo-owner","Demo Creator","Rapper",["Hip Hop","Trap"],["Songwriting","Vocals"],["Melodic","Dark"],["Producer"],["Hip Hop","Trap"],["Melodic"]);
- const creators=[profile("demo-producer","Demo Producer","Music Producer",["Hip Hop","Trap"],["Beat making","Production"],["Melodic","Dark"],["Producer"],["Hip Hop","Trap"],["Melodic","Dark"]),profile("demo-engineer","Demo Engineer","Mixing Engineer",["Hip Hop","R&B"],["Mixing","Mastering"],["Warm","Melodic"],["Mixing Engineer"],["Hip Hop"],["Melodic"]),profile("demo-vocalist","Demo Vocalist","Singer",["R&B","Pop"],["Vocals","Songwriting"],["Bright","Melodic"],["Singer"],["R&B"],["Bright"])];
+ const me=profile("demo-owner","Studio Guest","Rapper",["Hip Hop","Trap"],["Songwriting","Vocals"],["Melodic","Dark"],["Producer"],["Hip Hop","Trap"],["Melodic"]);
+ const creators=[profile("demo-producer","Atlas North","Music Producer",["Hip Hop","Trap"],["Beat making","Production"],["Melodic","Dark"],["Producer"],["Hip Hop","Trap"],["Melodic","Dark"]),profile("demo-engineer","Mira Echo","Mixing Engineer",["Hip Hop","R&B"],["Mixing","Mastering"],["Warm","Melodic"],["Mixing Engineer"],["Hip Hop"],["Melodic"]),profile("demo-vocalist","Luna Vale","Singer",["R&B","Pop"],["Vocals","Songwriting"],["Bright","Melodic"],["Singer"],["R&B"],["Bright"])];
+ me.bio="Demo songwriter and rapper exploring melodic hip hop collaborations.";
+ creators[0].bio="Fictional beatmaker specializing in melodic trap production, drum programming and atmospheric arrangements.";
+ creators[1].bio="Fictional mixing engineer focused on warm vocals, detailed mixes and mastering for independent releases.";
+ creators[2].bio="Fictional vocalist and songwriter exploring R&B hooks, pop melodies and layered harmonies.";
  const project=(id,owner,title,description,requiredRoles,requiredSkills,genres,creativeTags)=>({_id:id,owner:{_id:owner.id,displayName:owner.displayName},title,description,requiredRoles,requiredSkills,genres,creativeTags,targetDate:null,status:"open",shortlist:[]});
  const projects=[project("demo-project",me,"Midnight Sessions","Sample project: find a producer for a melodic hip hop track.",["Producer"],["Beat making"],["Hip Hop","Trap"],["Melodic","Dark"]),project("demo-other",creators[2],"After Hours","Sample project: write a chorus for an R&B single.",["Songwriter"],["Songwriting"],["R&B"],["Melodic"])];
  const applications=[],invitations=[{_id:"demo-invite",project:projects[1],sender:creators[2],status:"pending"}],sent=[],audio=[];
@@ -229,4 +233,25 @@ export function createDemo(){
  }
  function upload(file,title,kind){if(audio.length>=5)fail("Five audio samples maximum.");if(!title.trim())fail("Enter a sample title.");const x={id:uid(),title,kind,byteSize:file.size,analysis:null,vocalAnalysis:null,file};audio.push(x);return {id:x.id};}
  return {request,upload,readAudio:id=>readAudio(id).file,snapshot};
+}
+
+// Original synthetic audio fixture. A real 120 BPM rhythm and C minor chord;
+// no external recordings, metadata predictions or fabricated analysis scores.
+export function makeDemoAudio(){
+ const rate=16000,seconds=8,count=rate*seconds,buf=new ArrayBuffer(44+count*2),v=new DataView(buf);
+ const str=(offset,s)=>{for(let i=0;i<s.length;i++)v.setUint8(offset+i,s.charCodeAt(i));};
+ str(0,"RIFF");v.setUint32(4,36+count*2,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,count*2,true);
+ let noise=17;
+ for(let i=0;i<count;i++){
+  const t=i/rate,beat=t%.5,hat=t%.25;
+  noise=(Math.imul(noise,1664525)+1013904223)|0;
+  const n=noise/2147483648;
+  const kick=.40*Math.sin(2*Math.PI*(52*beat+5*(1-Math.exp(-beat*35))))*Math.exp(-beat*17);
+  const h=.065*n*Math.exp(-hat*55);
+  const chord=(Math.sin(2*Math.PI*130.8128*t)+Math.sin(2*Math.PI*155.5635*t)+Math.sin(2*Math.PI*195.9977*t))*.055;
+  const bass=.12*Math.sin(2*Math.PI*65.4064*t)*(.55+.45*Math.exp(-beat*5));
+  const fade=Math.min(1,t*30,(seconds-t)*30);
+  v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,(kick+h+chord+bass)*fade))*32767),true);
+ }
+ return new Blob([buf],{type:"audio/wav"});
 }
