@@ -13,7 +13,7 @@ const demo=createDemo();
 const initial=demo.snapshot();
 function App(){
  const[me,setMe]=useState(initial.me);
- const[page,setPage]=useState("Overview");
+ const[page,setPage]=useState("Projects");
  const[projects,setProjects]=useState(initial.projects);
  const[creators,setCreators]=useState(initial.creators);
  const[invites,setInvites]=useState(initial.invitations);
@@ -181,10 +181,9 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
  const input=(name,label,placeholder="",required=false)=> <label className="field" key={name}><span>{label}</span><input value={form[name]??""} onChange={e=>set(name,e.target.value)} placeholder={placeholder} required={required}/></label>;
 
  const brand=<span className="brand-lockup"><img className="brand-symbol" src="/musiclink-mark.webp" alt="" aria-hidden="true"/><span className="wordmark">Music<span>Link</span></span></span>;
- const navItems=[["Overview",Radio],["Projects",Compass],["Create project",Plus],["Creators",UsersRound],["My profile",UserRound],["Portfolio",Music2],["Invitations",Mail],...(me?.role==="admin"?[["Verify artists",ShieldCheck]]:[])];
+ const navItems=[["Projects",Compass],["Create project",Plus],["Creators",UsersRound],["My profile",UserRound],["Portfolio",Music2],["Invitations",Mail],...(me?.role==="admin"?[["Verify artists",ShieldCheck]]:[])];
  const pageNo=String(Math.max(1,navItems.findIndex(item=>item[0]===page)+1)).padStart(2,"0");
  const pageCopy={
-  "Overview":{overline:"MUSICLINK STUDIO",heading:"Find your",accent:"creative fit.",description:"A research prototype for independent music collaboration."},
   "Projects":{overline:"PROJECTS",heading:"Find your next",accent:"session.",description:"Browse collaborations from independent musicians."},
   "Create project":{overline:"START SOMETHING",heading:"Put your idea",accent:"out there.",description:"Describe your project and find collaborators."},
   "Creators":{overline:"THE PEOPLE",heading:"Behind the",accent:"sound.",description:"Find artists, producers and engineers."},
@@ -209,7 +208,7 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
    <button className="mobile-menu" aria-label={navOpen?"Close navigation":"Open navigation"} onClick={()=>setNavOpen(!navOpen)}>{navOpen?<X size={21}/>:<Menu size={21}/>}</button>
    {navOpen&&<button className="mobile-overlay" aria-label="Close navigation" onClick={()=>setNavOpen(false)}/>}
    <aside className={"sidebar "+(navOpen?"sidebar-open":"")} aria-label="Main navigation">
-     <button className="sidebar-brand" onClick={()=>go("Overview")}>{brand}<span>INDEPENDENT MUSIC</span></button>
+     <button className="sidebar-brand" onClick={()=>go("Projects")}>{brand}<span>INDEPENDENT MUSIC</span></button>
      <div className="sidebar-label">THE MUSIC MAKERS INDEX <span>001 / 006</span></div>
      <nav>{navItems.map(([name,Icon])=><button key={name} className={"nav-item "+(page===name?"active":"")} onClick={()=>go(name)}><Icon size={18} strokeWidth={1.8}/><span>{name}</span>{page===name&&<span className="nav-active-mark"/>}</button>)}</nav>
      <div className="sidebar-bottom">
@@ -217,34 +216,19 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
      </div>
    </aside>
    <main className="main-area">
-     <div className="topbar"><div className="top-left"><span className="topbar-issue">MUSICLINK®</span><span className="topbar-divider">/</span><span>THE INDEPENDENT SOUND NETWORK</span></div><div className="top-right"><span className="topbar-section">EDITION 001 · {pageNo} / {String(navItems.length).padStart(2,"0")}</span><span className="top-live"><i/>DEMO</span><button className="top-avatar" style={{background:avatarColor(currentUser)}} onClick={()=>go("My profile")} aria-label="Open your profile">{currentUser.charAt(0).toUpperCase()}</button></div></div>
-     <div className={"page-body "+(page==="Overview"?"demo-overview-page":"")}><div className="demo-status"><span><i/> PROTOTYPE / LOCAL SESSION</span><span>Fictional profiles · Real calculations · No account required</span><button type="button" onClick={()=>{if(window.confirm("Reset all local demo changes and uploaded audio?"))window.location.reload();}}>Reset demo</button></div>
-      <div className={"page-heading editorial-heading "+(page==="Projects"||page==="Creators"?"has-feature-art":"")}>
- <div className="heading-index"><span>{pageNo} / MUSICLINK</span><span>FOR PEOPLE WHO MAKE MUSIC</span></div>
- <div className="heading-row"><div className="heading-copy"><div className="eyebrow"><span className="kicker-line"/>{activeCopy.overline}</div><h1>{activeCopy.heading}<br/><em>{activeCopy.accent}</em></h1><p>{activeCopy.description}</p><div className="heading-lower"><span className="heading-asterisk" aria-hidden="true">✳</span><span>CONNECTION IS THE START OF SOMETHING GOOD.</span>{page==="Projects"&&<button className="btn-primary heading-action" onClick={()=>go("Create project")}>Post a project <ArrowUpRight size={18}/></button>}{page==="Creators"&&<button className="btn-primary heading-action" onClick={()=>go("Create project")}>Start a collaboration <ArrowUpRight size={18}/></button>}</div></div>
- {(page==="Projects"||page==="Creators")&&<div className="editorial-cover" aria-hidden="true"><img src={page==="Projects"?"https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=1000&q=85":"https://images.unsplash.com/photo-1535732850099-99177944f4c5?auto=format&fit=crop&w=900&q=85"} alt=""/><span className="cover-stamp">ML / {pageNo}</span><div className="cover-caption"><AudioLines size={19}/> MAKE MORE TOGETHER</div></div>}
- </div><div className="heading-rule"><span>CREATIVE PEOPLE. SAMPLE PROJECTS.</span><span>SCROLL TO EXPLORE <ArrowRight size={15}/></span></div></div>
+     <div className="topbar"><div className="top-left"><span className="topbar-issue">MUSICLINK®</span><span className="topbar-divider">/</span><span>WORKSPACE</span></div><div className="top-right"><span className="topbar-section">{page}</span><span className="top-live"><i/>DEMO</span><button className="top-avatar" style={{background:avatarColor(currentUser)}} onClick={()=>go("My profile")} aria-label="Open your profile">{currentUser.charAt(0).toUpperCase()}</button></div></div>
+     <div className="page-body simple-workspace">
+      <div className="simple-page-header">
+       <div><div className="simple-demo-label"><span/> DEMO MODE <small>Local sample data</small></div><h1>{page}</h1><p>{activeCopy.description}</p></div>
+       <div className="simple-page-actions">{page==="Projects"&&<button className="btn-primary" onClick={()=>go("Create project")}><Plus size={17}/> Create project</button>}<button type="button" className="btn-outline simple-reset" onClick={()=>{if(window.confirm("Reset demo changes and uploaded audio?"))window.location.reload();}}>Reset demo</button></div>
+      </div>
       {error&&<div className="message error"><X size={16}/>{error}</div>}{notice&&<div className="message success"><CircleCheck size={17}/>{notice}</div>}
-      {page==="Overview"&&<div className="demo-overview">
- <section className="demo-hero"><div className="demo-hero-content"><span className="demo-eyebrow"><span/> MUSICLINK / RESEARCH PROTOTYPE</span><h1>Make music.<br/><em>Find your people.</em></h1><p>Find independent collaborators by creative direction, complementary skills and reciprocal compatibility. Explore a live demonstration of the recommendation method.</p><div className="demo-hero-actions"><button className="btn-primary" onClick={()=>openProject(projects.find(p=>p._id==="demo-project")||projects.find(p=>showOwner(p)))}>Explore matching <ArrowUpRight size={18}/></button><button className="btn-outline" disabled={sampleBusy||audioBusy||!!analysisBusy} onClick={trySample}>Try audio analysis <AudioLines size={18}/></button></div><span className="demo-caption">No registration. Sample data is local and resets on refresh.</span></div>
- <div className="demo-hero-art" aria-hidden="true"><div className="demo-orbit orbit-a"/><div className="demo-orbit orbit-b"/><div className="demo-orbit orbit-c"/><img src="/musiclink-mark.webp" alt=""/><div className="demo-art-index"><span>CREATIVE<br/>COMPATIBILITY</span><span>01 / MCCA</span></div><div className="demo-wave">{Array.from({length:45},(_,i)=><i key={i} style={{"--h":(8+Math.abs(Math.sin(i*.49)*Math.cos(i*.21))*65)+"px","--delay":(i%12)*45+"ms"}}/>)}</div></div>
- </section>
- <section className="demo-dashboard"><div className="demo-section-head"><div><span className="section-index">01 / INTERACTIVE DEMONSTRATION</span><h2>From sound to collaboration.</h2></div><span>THREE CORE EXPERIENCES</span></div>
- <div className="demo-flow-grid">
- <button className="demo-flow-card" onClick={()=>go("Creators")}><span className="demo-flow-number">01 / DISCOVER</span><UsersRound size={29}/><h3>Creator directory</h3><p>Inspect fictional artist profiles, genres, skills and preferences.</p><span className="demo-flow-footer">{creators.length} sample creators <ArrowUpRight size={20}/></span></button>
- <button className="demo-flow-card" onClick={()=>openProject(projects.find(p=>p._id==="demo-project")||projects.find(p=>showOwner(p)))}><span className="demo-flow-number">02 / MATCH</span><Sparkles size={29}/><h3>Explainable matching</h3><p>Compare weighted compatibility, switch blind review and shortlist a creator.</p><span className="demo-flow-footer">MCCA + reciprocal score <ArrowUpRight size={20}/></span></button>
- <button className="demo-flow-card" onClick={()=>go("Portfolio")}><span className="demo-flow-number">03 / ANALYZE</span><AudioLines size={29}/><h3>Music intelligence</h3><p>Analyze an original synthetic sample or your own MP3/WAV excerpt.</p><span className="demo-flow-footer">{myAudio.length} local audio samples <ArrowUpRight size={20}/></span></button>
- </div></section>
- <section className="demo-research"><div><span className="section-index">02 / RESEARCH METHOD</span><h2>Compatibility, explained.</h2><p>Five weighted factors measure project fit. Reciprocal scoring also considers the candidate's preferences. These are experimental heuristic scores, not validated predictions.</p></div><div className="demo-weights">{[["Genre",20],["Skills & role",25],["Creative alignment",25],["Portfolio",20],["Availability",10]].map(([label,value])=><div key={label}><span>{label}</span><div><i style={{width:value*4+"%"}}/></div><strong>{value}%</strong></div>)}</div></section>
- <div className="demo-section-head demo-end"><div><span className="section-index">03 / PROTOTYPE SCOPE</span><h2>What comes next.</h2><p>Real-account authentication, database persistence, artist validation and formal recommendation evaluation remain outside this local demonstration.</p></div><button className="btn-outline" onClick={()=>go("Projects")}>Browse projects <ArrowUpRight size={17}/></button></div>
- </div>}
       {page==="Projects"&&<>
- <div className="editorial-marquee" aria-hidden="true"><div className="marquee-track">{Array.from({length:4},(_,i)=><span key={i}>CREATORS <b>✳</b> COLLABORATION <b>✳</b> NEW SOUNDS <b>✳</b> NO BOUNDARIES <b>✳</b></span>)}</div></div>
  <div className="project-tabs"><button className={projectFilter==="open"?"selected":""} onClick={()=>setProjectFilter("open")}>Open projects</button><button className={projectFilter==="mine"?"selected":""} onClick={()=>setProjectFilter("mine")}>My projects</button><button className={projectFilter==="all"?"selected":""} onClick={()=>setProjectFilter("all")}>All projects</button></div>
  <div className="section-heading"><div><span className="section-index">PROJECT BOARD</span><h2>{projectFilter==="mine"?"Your projects":projectFilter==="all"?"All collaborations":"Open collaborations"} <span className="count-number">{projects.filter(p=>projectFilter==="mine"?showOwner(p):projectFilter==="all"||p.status==="open").length}</span></h2></div></div>
  {projects.filter(p=>projectFilter==="mine"?showOwner(p):projectFilter==="all"||p.status==="open").length?<div className="cards project-grid">
  {projects.filter(p=>projectFilter==="mine"?showOwner(p):projectFilter==="all"||p.status==="open").map((p,i)=><article className="project-card" key={p._id}>
- <div className="project-card-top"><span>OPEN CALL / {String(i+1).padStart(2,"0")}</span><span className={"status-dot "+(p.status==="open"?"is-open":"")}>{p.status}</span></div>
+ <div className="project-card-top"><span>PROJECT / {String(i+1).padStart(2,"0")}</span><span className={"status-dot "+(p.status==="open"?"is-open":"")}>{p.status}</span></div>
  <div className="project-art"><div className="project-art-inner"><AudioLines size={42} strokeWidth={1}/></div><span className="project-art-corner">ML — {String(i+1).padStart(2,"0")}</span></div>
  <div className="project-meta">{showOwner(p)?"YOUR PROJECT":"BY "+(p.owner?.displayName||"CREATOR")}</div><h3>{p.title}</h3><p>{p.description||"Independent music collaboration."}</p>{badge(p.genres)}
  {p.targetDate&&<p className="project-date"><CalendarDays size={13}/> Target {new Date(p.targetDate).toLocaleDateString()}</p>}
@@ -293,7 +277,7 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
  </section>}
       {page==="Portfolio"&&<div className="portfolio-layout">
  <section className="audio-upload-section"><div className="form-head"><span className="section-index">AUDIO INTELLIGENCE / EXPERIMENTAL</span><h2>Your sound, decoded.</h2><p>Upload music to automatically estimate genre, BPM, key, major/minor mode, energy and mood. Select Vocal sample for vocal pitch-range estimates. Genre analysis downloads a pretrained model on first use. Five clips maximum, 2 MB each.</p></div>
- <div className="demo-sample-callout"><div><strong>Try the built-in sample</strong><p>Original synthetic WAV, generated locally. No download or trained model required for the first analysis.</p></div><button type="button" className="btn-outline" disabled={sampleBusy||audioBusy||!!analysisBusy} onClick={trySample}>{sampleBusy?"Analyzing sample…":"Analyze sample"} <AudioLines size={17}/></button></div><form className="audio-upload-form" onSubmit={submitAudio}>
+ <div className="simple-sample-action"><button type="button" className="btn-outline" disabled={sampleBusy||audioBusy||!!analysisBusy} onClick={trySample}>{sampleBusy?"Analyzing…":"Use sample audio"} <AudioLines size={16}/></button><small>Optional synthetic WAV for testing.</small></div><form className="audio-upload-form" onSubmit={submitAudio}>
  <label className="field"><span>Sample title</span><input required minLength={2} maxLength={100} value={audioTitle} onChange={e=>setAudioTitle(e.target.value)} placeholder="e.g. Midnight Hook Demo"/></label>
  <label className="field"><span>Type</span><select value={audioKind} onChange={e=>setAudioKind(e.target.value)}><option value="music">Music / instrumental</option><option value="vocal">Vocal sample</option></select></label>
  <label className="field audio-file-field"><span>Choose MP3 or WAV under 2 MB</span><input id="ml-audio-file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" required onChange={e=>setAudioFile(e.target.files?.[0]||null)}/></label>
