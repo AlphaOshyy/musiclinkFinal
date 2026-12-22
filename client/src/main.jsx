@@ -7,6 +7,7 @@ import { withDeadline } from "./deadline.js";
 import { analyzeAudioFile } from "./musicAnalysis.js";
 import { analyzeVocalFile } from "./vocalAnalysis.js";
 import AudioStage from "./AudioStage.jsx";
+import CollaborationHub from "./CollaborationHub.jsx";
 
 import {createDemo,makeDemoAudio} from "./demo.js";
 const demo=createDemo();
@@ -181,12 +182,13 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
  const input=(name,label,placeholder="",required=false)=> <label className="field" key={name}><span>{label}</span><input value={form[name]??""} onChange={e=>set(name,e.target.value)} placeholder={placeholder} required={required}/></label>;
 
  const brand=<span className="brand-lockup"><img className="brand-symbol" src="/musiclink-mark.webp" alt="" aria-hidden="true"/><span className="wordmark">Music<span>Link</span></span></span>;
- const navItems=[["Projects",Compass],["Create project",Plus],["Creators",UsersRound],["My profile",UserRound],["Portfolio",Music2],["Invitations",Mail],...(me?.role==="admin"?[["Verify artists",ShieldCheck]]:[])];
+ const navItems=[["Projects",Compass],["Create project",Plus],["Collaboration Hub",AudioLines],["Creators",UsersRound],["My profile",UserRound],["Portfolio",Music2],["Invitations",Mail],...(me?.role==="admin"?[["Verify artists",ShieldCheck]]:[])];
  const pageNo=String(Math.max(1,navItems.findIndex(item=>item[0]===page)+1)).padStart(2,"0");
  const pageCopy={
   "Projects":{overline:"PROJECTS",heading:"Find your next",accent:"session.",description:"Browse collaborations from independent musicians."},
   "Create project":{overline:"START SOMETHING",heading:"Put your idea",accent:"out there.",description:"Describe your project and find collaborators."},
   "Creators":{overline:"THE PEOPLE",heading:"Behind the",accent:"sound.",description:"Find artists, producers and engineers."},
+  "Collaboration Hub":{overline:"THE CREATIVE EXCHANGE",heading:"Find your missing",accent:"piece.",description:"Connect beats, vocals, lyrics and the people behind them."},
   "My profile":{overline:"YOUR IDENTITY",heading:"Your sound.",accent:"Your story.",description:"Share your music, skills and availability."},
   "Portfolio":{overline:"YOUR WORK",heading:"Let the music",accent:"speak.",description:"Add your songs, demos and previous work."},
   "Invitations":{overline:"YOUR CONNECTIONS",heading:"Good things start",accent:"together.",description:"Review your project invitations."},
@@ -247,6 +249,7 @@ const analyzeExisting=async(id)=>{if(analysisBusy)return;setAnalysisBusy(id);
  <label className="field full"><span>Project brief</span><textarea maxLength={2000} value={form.description||""} onChange={e=>set("description",e.target.value)} placeholder="Describe what you are working on, and what you expect from collaborators."/></label>
  <div className="project-form-actions"><button className="btn-primary" type="submit">{editProject?"Save changes":"Publish project"} <ArrowRight size={16}/></button>{editProject&&<button type="button" className="btn-outline" onClick={()=>{setEditProject(null);setForm({});go("Projects")}}>Cancel</button>}</div>
  </form></div>}
+ {page==="Collaboration Hub"&&<CollaborationHub me={me} creators={creators} onNotice={setNotice}/>}
  {page==="Creators"&&<>
         <div className="directory-toolbar"><div className="directory-search"><Search size={19}/><input value={creatorQuery} onChange={e=>setCreatorQuery(e.target.value)} placeholder="Search by name, genre or skill..." aria-label="Search creators"/></div><span>{creators.filter(c=>[c.displayName,c.profession,c.bio,...(c.genres||[]),...(c.skills||[])].join(" ").toLowerCase().includes(creatorQuery.toLowerCase())).length} CREATORS</span></div>
         {selectedCreator?<div className="creator-detail"><button className="back-link" onClick={()=>{setSelectedCreator(null);setAudioPreview(null);setCreatorAudio([])}}><ArrowLeft size={17}/> All creators</button><div className="creator-detail-cover"><img src="https://images.unsplash.com/photo-1634286051376-940ff8525141?auto=format&fit=crop&w=1000&q=75" alt="Recording studio atmosphere"/></div><div className="creator-detail-body"><div className="creator-detail-avatar" style={{background:avatarColor(selectedCreator.displayName)}}>{selectedCreator.avatarUrl?<img loading="lazy" src={selectedCreator.avatarUrl} alt={selectedCreator.displayName+" profile photo"}/>:selectedCreator.displayName?.charAt(0).toUpperCase()}</div><span className={"availability "+(selectedCreator.available?"available":"unavailable")}>{selectedCreator.available?"OPEN TO COLLABORATE":"CURRENTLY UNAVAILABLE"}</span><h2>{selectedCreator.displayName} {verifiedBadge(selectedCreator)}</h2><p className="creator-role">{selectedCreator.profession||"Independent artist"}</p><p>{selectedCreator.bio||"This creator hasn't shared their story yet."}</p><div className="creator-spec"><div><span>GENRES</span>{badge(selectedCreator.genres)}</div><div><span>SKILLS</span>{badge(selectedCreator.skills)}</div><div><span>CREATIVE DIRECTION</span>{badge(selectedCreator.creativeTags)}</div></div><div className="creator-audio-showcase"><h3>Audio samples</h3><p>Audio excerpts from this fictional creator. No recordings are seeded in the directory.</p>{creatorAudio.length?<div className="audio-sample-list">{creatorAudio.map(sample=><div className="audio-sample" key={sample.id}><div className="audio-sample-main"><div className="audio-sample-icon"><AudioLines size={20}/></div><div><strong>{sample.title}</strong><span>{sample.kind==="vocal"?"VOCAL":"MUSIC"} · {(sample.byteSize/1024).toFixed(0)} KB</span></div><button className="btn-outline" type="button" onClick={()=>previewAudio(sample.id)}>{audioPreview?.id===sample.id?"Close":"Listen"} <Headphones size={14}/></button></div>{audioPreview?.id===sample.id&&<AudioStage key={sample.id} title={sample.title} src={audioPreview.url}/>}{analysisDetails(sample.analysis)}{vocalDetails(sample)}</div>)}</div>:<p>No uploaded audio samples yet.</p>}</div>
